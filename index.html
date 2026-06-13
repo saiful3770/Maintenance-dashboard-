@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maintenance Check List | XLSX + WhatsApp</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        body { background: #eef2f7; padding: 24px; }
+        .dashboard { max-width: 1400px; margin: 0 auto; background: white; border-radius: 32px; box-shadow: 0 20px 35px -12px rgba(0,0,0,0.2); overflow: hidden; }
+        .dash-header { background: #0a2b38; padding: 20px 28px; color: white; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; }
+        .dash-header h1 { display: flex; align-items: center; gap: 12px; font-size: 1.6rem; }
+        .dash-header h1 i { color: #f5b642; }
+        .stats { background: #1b5268; padding: 6px 20px; border-radius: 60px; display: flex; gap: 25px; }
+        .stats span { font-weight: 600; font-size: 0.9rem; }
+        .control-bar { background: #f9fdfe; padding: 14px 24px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; border-bottom: 1px solid #dce5ec; }
+        .search-box { background: white; border: 1px solid #cde0e8; border-radius: 48px; padding: 6px 18px; display: flex; align-items: center; gap: 8px; }
+        .search-box input { border: none; outline: none; width: 220px; font-size: 0.85rem; }
+        .btn { padding: 8px 20px; border-radius: 40px; font-weight: 600; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: 0.2s; }
+        .btn-primary { background: #1d6f8f; color: white; }
+        .btn-primary:hover { background: #0e5773; }
+        .btn-outline { background: white; border: 1px solid #bbd4e2; }
+        .btn-whatsapp { background: #25D366; color: white; }
+        .btn-whatsapp:hover { background: #1ebd59; }
+        .btn-excel { background: #1f7b4d; color: white; }
+        .btn-excel:hover { background: #0f5a37; }
+        .write-area { background: #fffef7; margin: 20px 24px; padding: 20px 24px; border-radius: 28px; border: 1px solid #e2e8f0; }
+        .write-area h3 { margin-bottom: 15px; display: flex; align-items: center; gap: 8px; color: #1f5e74; }
+        .form-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+        .field { display: flex; flex-direction: column; gap: 5px; min-width: 130px; flex: 1; }
+        .field label { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; color: #2f6c7a; }
+        .field input, .field select { padding: 10px 14px; border-radius: 30px; border: 1px solid #cbdbe2; font-size: 0.85rem; background: white; width: 100%; }
+        .table-wrapper { overflow-x: auto; padding: 0 20px 20px 20px; max-height: 55vh; overflow-y: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; min-width: 1000px; }
+        th { background: #eef2f5; padding: 14px 10px; text-align: left; position: sticky; top: 0; border-bottom: 2px solid #cde0e8; }
+        td { padding: 12px 10px; border-bottom: 1px solid #ecf3f7; background: white; }
+        tr:hover td { background: #fef7e0; }
+        td[contenteditable="true"] { background-color: #fff0cf; outline: 2px solid #f6bc5c; border-radius: 4px; }
+        .action-icons i { cursor: pointer; margin: 0 5px; color: #648797; font-size: 1.1rem; }
+        .action-icons i:hover { color: #c2412c; }
+        .footer { text-align: center; padding: 16px; font-size: 0.75rem; background: #f6fafd; border-top: 1px solid #dce9f0; color: #3c6e80; }
+    </style>
+</head>
+<body>
+<div class="dashboard">
+    <div class="dash-header">
+        <h1><i class="fas fa-clipboard-list"></i> Maintenance Check List</h1>
+        <div class="stats">
+            <span><i class="fas fa-list"></i> Total: <span id="totalCount">0</span></span>
+            <span><i class="fas fa-check-circle"></i> Completed: <span id="completedCount">0</span></span>
+        </div>
+    </div>
+
+    <div class="control-bar">
+        <div class="search-box">
+            <i class="fas fa-search"></i>
+            <input type="text" id="searchInput" placeholder="Search issue...">
+        </div>
+        <div style="display: flex; gap: 10px;">
+            <button id="xlsxBtn" class="btn btn-excel"><i class="fas fa-file-excel"></i> Download XLSX</button>
+            <button id="whatsappBtn" class="btn btn-whatsapp"><i class="fab fa-whatsapp"></i> Share WhatsApp</button>
+            <button id="exportBtn" class="btn btn-outline"><i class="fas fa-file-csv"></i> CSV Backup</button>
+        </div>
+    </div>
+
+    <div class="write-area">
+        <h3><i class="fas fa-plus-circle"></i> Add New Issue</h3>
+        <div class="form-row">
+            <div class="field"><label>Issue *</label><input type="text" id="newIssue" placeholder="e.g. ROOM 101 - WATER"></div>
+            <div class="field"><label>Priority</label><select id="newPriority"><option>High</option><option selected>Normal</option><option>Low</option></select></div>
+            <div class="field"><label>Status</label><select id="newStatus"><option>Pending</option><option>In Progress</option><option>Complete</option></select></div>
+            <div class="field"><label>Due Date</label><input type="date" id="newDueDate"></div>
+            <div class="field"><label>Remarks</label><input type="text" id="newRemarks" placeholder="optional"></div>
+        </div>
+        <button id="addTaskBtn" class="btn btn-primary"><i class="fas fa-save"></i> Add</button>
+        <button id="clearFormBtn" class="btn btn-outline" style="margin-left: 10px;">Clear</button>
+    </div>
+
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>Issue</th><th>Priority</th><th>Status</th><th>Request Date</th><th>Time</th><th>Due Date</th><th>% Complete</th><th>Remarks</th><th>Action</th></tr></thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+    </div>
+    <div class="footer">✅ Double-click any cell to edit | ✅ XLSX works everywhere | ✅ No PDF required</div>
+</div>
+
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyDAfCu5zDfVpR6E4HqpOKke1e875gKacOk",
+        authDomain: "maintenance-dashboard-21587.firebaseapp.com",
+        databaseURL: "https://maintenance-dashboard-21587-default-rtdb.firebaseio.com",
+        projectId: "maintenance-dashboard-21587",
+        storageBucket: "maintenance-dashboard-21587.firebasestorage.app",
+        messagingSenderId: "461284884439",
+        appId: "1:461284884439:web:7f7862b1497ab36b08d592"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    let tasks = [];
+    let searchTerm = "";
+
+    db.ref('maintenance_tasks').on('value', snapshot => {
+        tasks = [];
+        snapshot.forEach(child => {
+            let data = child.val();
+            let issue = data.issue || "";
+            if (!issue && (data.room || data.task)) issue = `${data.room || ""} - ${data.task || ""}`.replace(/^ - /, "").replace(/ - $/, "");
+            tasks.push({
+                firebaseKey: child.key,
+                issue: issue || "N/A",
+                priority: data.priority || "Normal",
+                status: data.status || "Pending",
+                requestDate: data.requestDate || "",
+                time: data.time || "",
+                dueDate: data.dueDate || "",
+                percent: data.percent || "0%",
+                remarks: data.remarks || ""
+            });
+        });
+        renderTable();
+    });
+
+    function updateCounters() {
+        document.getElementById("totalCount").innerText = tasks.length;
+        document.getElementById("completedCount").innerText = tasks.filter(t => t.status === "Complete").length;
+    }
+
+    function getPercentFromStatus(s) { return s === "Complete" ? "100%" : s === "In Progress" ? "50%" : "0%"; }
+
+    function renderTable() {
+        const tbody = document.getElementById("tableBody");
+        tbody.innerHTML = "";
+        const filtered = tasks.filter(t => !searchTerm || t.issue.toLowerCase().includes(searchTerm) || t.priority.toLowerCase().includes(searchTerm));
+        filtered.forEach(task => {
+            const row = tbody.insertRow();
+            ["issue", "priority", "status", "requestDate", "time", "dueDate", "percent", "remarks"].forEach(field => {
+                const td = document.createElement("td");
+                td.innerText = task[field] || "";
+                td.addEventListener("dblclick", () => { td.setAttribute("contenteditable", "true"); td.focus(); });
+                td.addEventListener("blur", () => {
+                    td.removeAttribute("contenteditable");
+                    let newVal = td.innerText.trim();
+                    if (newVal !== (task[field] || "")) {
+                        if (field === "status") db.ref('maintenance_tasks/' + task.firebaseKey).update({ status: newVal, percent: getPercentFromStatus(newVal) });
+                        else if (field === "percent") { if (!newVal.endsWith("%")) newVal += "%"; db.ref('maintenance_tasks/' + task.firebaseKey).update({ percent: newVal }); }
+                        else { let u = {}; u[field] = newVal; db.ref('maintenance_tasks/' + task.firebaseKey).update(u); }
+                    }
+                });
+                td.addEventListener("keypress", (e) => { if (e.key === "Enter") { e.preventDefault(); td.blur(); } });
+                row.appendChild(td);
+            });
+            const act = row.insertCell();
+            act.className = "action-icons";
+            act.innerHTML = `<i class="fas fa-trash-alt"></i>`;
+            act.firstChild.onclick = () => { if(confirm("Delete?")) db.ref('maintenance_tasks/' + task.firebaseKey).remove(); };
+        });
+        updateCounters();
+    }
+
+    function addNewTask() {
+        const issue = document.getElementById("newIssue").value.trim();
+        if (!issue) { alert("Enter issue!"); return; }
+        const priority = document.getElementById("newPriority").value;
+        const status = document.getElementById("newStatus").value;
+        const dueDate = document.getElementById("newDueDate").value || "-";
+        const remarks = document.getElementById("newRemarks").value.trim() || "-";
+        const now = new Date();
+        const requestDate = `${now.getMonth()+1}/${now.getDate()}/${now.getFullYear()}`;
+        const time = now.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+        const percent = getPercentFromStatus(status);
+        db.ref('maintenance_tasks').push({ issue, priority, status, requestDate, time, dueDate, percent, remarks })
+          .then(() => { document.getElementById("newIssue").value = ""; document.getElementById("newDueDate").value = ""; document.getElementById("newRemarks").value = ""; });
+    }
+    function clearForm() { document.getElementById("newIssue").value = ""; document.getElementById("newDueDate").value = ""; document.getElementById("newRemarks").value = ""; document.getElementById("newPriority").value = "Normal"; document.getElementById("newStatus").value = "Pending"; }
+    function exportXLSX() {
+        if (!tasks.length) return alert("No data");
+        const data = [["Issue","Priority","Status","Request Date","Time","Due Date","% Complete","Remarks"]];
+        tasks.forEach(t => data.push([t.issue, t.priority, t.status, t.requestDate, t.time, t.dueDate, t.percent, t.remarks]));
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(data), "Maintenance");
+        XLSX.writeFile(wb, `Maintenance_${new Date().toISOString().slice(0,19)}.xlsx`);
+    }
+    function exportCSV() {
+        if (!tasks.length) return alert("No data");
+        const headers = ["Issue","Priority","Status","Request Date","Time","Due Date","% Complete","Remarks"];
+        const rows = tasks.map(t => [t.issue, t.priority, t.status, t.requestDate, t.time, t.dueDate, t.percent, t.remarks]);
+        const csv = [headers, ...rows].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+        const blob = new Blob(["\uFEFF" + csv], {type: "text/csv"});
+        const a = document.createElement("a"), url = URL.createObjectURL(blob);
+        a.href = url; a.download = "backup.csv"; a.click(); URL.revokeObjectURL(url);
+    }
+    function shareWhatsApp() {
+        if (!tasks.length) return alert("No data");
+        let msg = `📋 *MAINTENANCE CHECK LIST*\nDate: ${new Date().toLocaleDateString()}\n\n`;
+        tasks.forEach(t => msg += `▪ ${t.issue}\n   → ${t.priority} | ${t.status} | Due: ${t.dueDate}\n`);
+        window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    document.getElementById("addTaskBtn").onclick = addNewTask;
+    document.getElementById("clearFormBtn").onclick = clearForm;
+    document.getElementById("xlsxBtn").onclick = exportXLSX;
+    document.getElementById("exportBtn").onclick = exportCSV;
+    document.getElementById("whatsappBtn").onclick = shareWhatsApp;
+    document.getElementById("searchInput").oninput = (e) => { searchTerm = e.target.value.toLowerCase(); renderTable(); };
+</script>
+</body>
+  </html>
